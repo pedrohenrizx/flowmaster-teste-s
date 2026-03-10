@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlowMaster | Workflow Visual</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            primary: '#8B5CF6',
+                            secondary: '#EC4899',
+                            dark: '#0F172A',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .glass { background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .dark .glass { background: rgba(15, 23, 42, 0.6); }
+        .gradient-text { background: linear-gradient(to right, #8B5CF6, #EC4899); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .node-card { transition: transform 0.2s; cursor: grab; }
+        .node-card:active { cursor: grabbing; transform: scale(0.98); }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-brand-dark text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+    <!-- Navbar -->
+    <nav id="navbar" class="hidden sticky top-0 z-50 glass border-b border-white/10 px-4 py-3">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold gradient-text">FlowMaster</h1>
+            <div class="flex items-center gap-4">
+                <button onclick="navigate('dashboard')" class="hover:text-brand-primary transition">Dashboard</button>
+                <button onclick="navigate('nodes')" class="hover:text-brand-primary transition">Fluxos</button>
+                <button onclick="toggleTheme()" class="p-2 rounded-full hover:bg-white/10">🌓</button>
+                <button onclick="logout()" class="text-xs bg-red-500/20 text-red-400 px-3 py-1 rounded-lg border border-red-500/50">Sair</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main id="app" class="p-4 max-w-6xl mx-auto">
+        <!-- Loader Inicial -->
+        <div id="loader" class="flex flex-col items-center justify-center h-[80vh]">
+            <div class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-brand-primary"></div>
+        </div>
+    </main>
+
+    <script>
+        let currentUser = null;
+        let activePage = 'login';
+        let nodes = [];
+
+        // Inicialização
+        window.onload = async () => {
+            await checkSession();
+        };
+
+        async function checkSession() {
+            try {
+                const res = await fetch('/api/me');
+                if (res.ok) {
+                    currentUser = await res.json();
+                    navigate('dashboard');
+                } else {
+                    navigate('login');
+                }
+            } catch (e) { navigate('login'); }
+        }
+
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+        }
+
+        // --- ROTEAMENTO SPA ---
+        function navigate(page) {
+            activePage = page;
+            const app = document.getElementById('app');
+            const nav = document.getElementById('navbar');
+            
+            if (currentUser) nav.classList.remove('hidden');
+            else nav.classList.add('hidden');
+
+            switch(page) {
+                case 'login': app.innerHTML = renderLogin(); break;
+                case 'register': app.innerHTML = renderRegister(); break;
+                case 'dashboard': renderDashboard(); break;
+                case 'nodes': renderNodesPage(); break;
+            }
+        }
+
+        // --- TEMPLATES ---
+
+        function renderLogin() {
+            return `
+            <div class="flex items-center justify-center min-h-[90vh]">
+                <div class="glass p-8 rounded-2xl w-full max-w-md shadow-2xl border border-white/10">
+                    <h2 class="text-3xl font-bold mb-2 text-center gradient-text">Bem-vindo</h2>
+                    <p class="text-slate-400 text-center mb-8">Faça login para gerenciar seus fluxos</p>
+                    <form onsubmit="handleAuth(event, 'login')" class="space-y-4">
+                        <input type="email" id="email" placeholder="E-mail" required class="w-full bg-white/5 border border-white/10 p-3 rounded-xl focus:ring-2 ring-brand-primary outline-none">
+                        <input type="password" id="password" placeholder="Senha" required class="w-full bg-white/5 border border-white/10 p-3 rounded-xl focus:ring-2 ring-brand-primary outline-none">
+                        <button class="w-full bg-gradient-to-r from-brand-primary to-brand-secondary p-3 rounded-xl font-bold hover:opacity-90 transition shadow-lg">Entrar</button>
+                    </form>
+                    <p class="mt-6 text-center text-sm">Não tem conta? <a href="#" onclick="navigate('register')" class="text-brand-primary font-bold">Cadastre-se</a></p>
+                </div>
+            </div>`;
+        }
+
+        function renderRegister() {
+            return `
+            <div class="flex items-center justify-center min-h-[90vh]">
+                <div class="glass p-8 rounded-2xl w-full max-w-md shadow-2xl">
+                    <h2 class="text-3xl font-bold mb-2 text-center gradient-text">Criar Conta</h2>
+                    <p class="text-slate-400 text-center mb-8">Comece a organizar hoje mesmo</p>
+                    <form onsubmit="handleAuth(event, 'register')" class="space-y-4">
+                        <input type="text" id="name" placeholder="Nome Completo" required class="w-full bg-white/5 border border-white/10 p-3 rounded-xl focus:ring-2 ring-brand-primary outline-none">
+                        <input type="email" id="email" placeholder="E-mail" required class="w-full bg-white/5 border border-white/10 p-3 rounded-xl focus:ring-2 ring-brand-primary outline-none">
+                        <input type="password" id="password" placeholder="Senha" required class="w-full bg-white/5 border border-white/10 p-3 rounded-xl focus:ring-2 ring-brand-primary outline-none">
+                        <button class="w-full bg-gradient-to-r from-brand-primary to-brand-secondary p-3 rounded-xl font-bold hover:opacity-90 shadow-lg">Registrar</button>
+                    </form>
+                    <p class="mt-6 text-center text-sm">Já tem conta? <a href="#" onclick="navigate('login')" class="text-brand-primary font-bold">Faça login</a></p>
+                </div>
+            </div>`;
+        }
+
+        async function renderDashboard() {
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="py-8 animate-in fade-in duration-500">
+                    <header class="mb-8">
+                        <h2 class="text-2xl font-bold">Olá, ${currentUser.name}! 👋</h2>
+                        <p class="text-slate-400">Aqui está o resumo do seu fluxo de trabalho.</p>
+                    </header>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+                        <div class="glass p-6 rounded-2xl border-l-4 border-brand-primary">
+                            <span class="text-slate-400 text-sm">Total de Etapas</span>
+                            <h3 id="stat-total" class="text-4xl font-black mt-2">0</h3>
+                        </div>
+                        <div class="glass p-6 rounded-2xl border-l-4 border-green-500">
+                            <span class="text-slate-400 text-sm">Concluídas</span>
+                            <h3 id="stat-done" class="text-4xl font-black mt-2 text-green-400">0</h3>
+                        </div>
+                        <div class="glass p-6 rounded-2xl border-l-4 border-brand-secondary">
+                            <span class="text-slate-400 text-sm">Prazos Próximos</span>
+                            <h3 id="stat-deadlines" class="text-4xl font-black mt-2 text-brand-secondary">0</h3>
+                        </div>
+                    </div>
+
+                    <div class="flex justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold">Seus Fluxos Recentes</h3>
+                        <button onclick="navigate('nodes')" class="text-brand-primary text-sm font-bold">+ Criar Novo</button>
+                    </div>
+                    <div id="recent-nodes" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <!-- Carregado via JS -->
+                    </div>
+                </div>
+            `;
+            await loadNodes();
+            updateStats();
+        }
+
+        async function renderNodesPage() {
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="py-8">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+                        <div>
+                            <h2 class="text-3xl font-bold gradient-text">Editor de Fluxo</h2>
+                            <p class="text-slate-400">Gerencie cada etapa do seu processo visualmente.</p>
+                        </div>
+                        <button onclick="openNodeModal()" class="bg-brand-primary px-6 py-3 rounded-xl font-bold shadow-lg hover:bg-brand-primary/80 transition">
+                            + Nova Etapa
+                        </button>
+                    </div>
+
+                    <div id="nodes-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Nódulos aqui -->
+                    </div>
+                </div>
+
+                <!-- Modal -->
+                <div id="modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                    <div class="glass w-full max-w-lg p-6 rounded-2xl shadow-2xl border border-white/20">
+                        <h3 id="modal-title" class="text-xl font-bold mb-4">Nova Etapa</h3>
+                        <div class="space-y-4">
+                            <input type="text" id="node-title" placeholder="Título da etapa" class="w-full bg-white/5 border border-white/10 p-3 rounded-xl outline-none">
+                            <textarea id="node-content" placeholder="Descrição ou notas..." class="w-full bg-white/5 border border-white/10 p-3 rounded-xl outline-none h-32"></textarea>
+                            <div class="grid grid-cols-2 gap-4">
+                                <select id="node-status" class="bg-slate-800 border border-white/10 p-3 rounded-xl outline-none">
+                                    <option value="pendente">Pendente</option>
+                                    <option value="andamento">Em Andamento</option>
+                                    <option value="concluido">Concluído</option>
+                                </select>
+                                <input type="date" id="node-date" class="bg-slate-800 border border-white/10 p-3 rounded-xl outline-none">
+                            </div>
+                            <div class="flex gap-3 mt-6">
+                                <button onclick="closeModal()" class="flex-1 bg-white/10 p-3 rounded-xl hover:bg-white/20">Cancelar</button>
+                                <button onclick="saveNode()" class="flex-1 bg-brand-primary p-3 rounded-xl font-bold">Salvar</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            await loadNodes();
+            renderNodesGrid();
+        }
+
+        // --- LÓGICA DE DADOS ---
+
+        async function handleAuth(e, type) {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const body = { email, password };
+            if (type === 'register') body.name = document.getElementById('name').value;
+
+            try {
+                const res = await fetch(`/api/${type}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    currentUser = data;
+                    navigate('dashboard');
+                } else {
+                    alert(data.error || 'Erro na autenticação');
+                }
+            } catch (err) { alert('Erro ao conectar ao servidor'); }
+        }
+
+        async function logout() {
+            await fetch('/api/logout', { method: 'POST' });
+            currentUser = null;
+            navigate('login');
+        }
+
+        async function loadNodes() {
+            const res = await fetch('/api/nodes');
+            nodes = await res.json();
+            if (activePage === 'dashboard') renderRecentNodes();
+        }
+
+        function renderRecentNodes() {
+            const container = document.getElementById('recent-nodes');
+            if (!nodes.length) {
+                container.innerHTML = `<p class="text-slate-500 col-span-full py-12 text-center border-2 border-dashed border-white/5 rounded-2xl">Nada por aqui ainda...</p>`;
+                return;
+            }
+            container.innerHTML = nodes.slice(0, 3).map(node => `
+                <div class="glass p-5 rounded-2xl border border-white/10">
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded ${getStatusClass(node.status)}">${node.status}</span>
+                        <span class="text-xs text-slate-500">${node.date || ''}</span>
+                    </div>
+                    <h4 class="font-bold truncate">${node.title}</h4>
+                </div>
+            `).join('');
+        }
+
+        function renderNodesGrid() {
+            const grid = document.getElementById('nodes-grid');
+            if (!nodes.length) {
+                grid.innerHTML = `<p class="text-slate-500 col-span-full text-center py-20">Nenhuma etapa criada. Comece clicando em "+ Nova Etapa".</p>`;
+                return;
+            }
+            grid.innerHTML = nodes.map(node => `
+                <div class="node-card glass p-6 rounded-2xl relative group border border-white/5 hover:border-brand-primary/50 transition">
+                    <div class="absolute -top-3 -left-3">
+                         <span class="text-[10px] uppercase font-black px-3 py-1 rounded-full shadow-lg ${getStatusClass(node.status)}">${node.status}</span>
+                    </div>
+                    <div class="flex justify-between items-start mb-4">
+                        <h4 class="text-xl font-bold">${node.title}</h4>
+                        <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition">
+                            <button onclick="editNode(${node.id})" class="text-blue-400 hover:text-blue-300">✎</button>
+                            <button onclick="deleteNode(${node.id})" class="text-red-400 hover:text-red-300">🗑</button>
+                        </div>
+                    </div>
+                    <p class="text-slate-400 text-sm mb-4 line-clamp-3">${node.content || 'Sem descrição.'}</p>
+                    <div class="flex items-center text-xs text-slate-500 gap-2">
+                        <span>📅 ${node.date || 'Sem data'}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateStats() {
+            document.getElementById('stat-total').innerText = nodes.length;
+            document.getElementById('stat-done').innerText = nodes.filter(n => n.status === 'concluido').length;
+            document.getElementById('stat-deadlines').innerText = nodes.filter(n => n.date && n.status !== 'concluido').length;
+        }
+
+        function getStatusClass(status) {
+            switch(status) {
+                case 'concluido': return 'bg-green-500 text-white';
+                case 'andamento': return 'bg-brand-primary text-white';
+                default: return 'bg-slate-600 text-white';
+            }
+        }
+
+        // --- MODAL & CRUD ---
+        let editingId = null;
+
+        function openNodeModal() {
+            editingId = null;
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal-title').innerText = 'Nova Etapa';
+            document.getElementById('node-title').value = '';
+            document.getElementById('node-content').value = '';
+            document.getElementById('node-status').value = 'pendente';
+            document.getElementById('node-date').value = '';
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+        }
+
+        async function saveNode() {
+            const node = {
+                title: document.getElementById('node-title').value,
+                content: document.getElementById('node-content').value,
+                status: document.getElementById('node-status').value,
+                date: document.getElementById('node-date').value
+            };
+
+            if (!node.title) return alert('O título é obrigatório');
+
+            const url = editingId ? `/api/nodes/${editingId}` : '/api/nodes';
+            const method = editingId ? 'PUT' : 'POST';
+
+            await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(node)
+            });
+
+            closeModal();
+            await loadNodes();
+            renderNodesGrid();
+        }
+
+        function editNode(id) {
+            const node = nodes.find(n => n.id === id);
+            editingId = id;
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal-title').innerText = 'Editar Etapa';
+            document.getElementById('node-title').value = node.title;
+            document.getElementById('node-content').value = node.content;
+            document.getElementById('node-status').value = node.status;
+            document.getElementById('node-date').value = node.date || '';
+        }
+
+        async function deleteNode(id) {
+            if (!confirm('Tem certeza que deseja excluir esta etapa?')) return;
+            await fetch(`/api/nodes/${id}`, { method: 'DELETE' });
+            await loadNodes();
+            renderNodesGrid();
+        }
+    </script>
+</body>
+</html>
